@@ -1,3 +1,4 @@
+import { MilitaryType, MILITARY_TYPES, MILITARY_LABELS } from "./militaryUtils";
 import { useEffect, useState, useRef } from "react";
 import { GeoJSON, useMap } from "react-leaflet";
 import axios from "axios";
