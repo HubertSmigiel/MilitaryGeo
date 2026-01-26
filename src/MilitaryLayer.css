@@ -1,0 +1,93 @@
+/* src/MilitaryLayer.css */
+
+/* --- WAŻNE: Dodano color: black, żeby tekst był widoczny --- */
+
+/* Panel z przyciskami (góra) */
+.top-panel {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.95);
+  padding: 15px;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  max-width: 320px;
+  max-height: 80vh;
+  overflow-y: auto;
+  color: black; /* NAPRAWA: Czarny tekst */
+}
+
+.panel-title {
+  font-weight: bold;
+  margin-bottom: 10px;
+  text-align: center;
+}
+
+.buttons-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.military-btn {
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid #555;
+  cursor: pointer;
+  font-size: 0.9rem;
+  /* Kolory są ustawiane w React, ale to zabezpiecza: */
+  color: black; 
+}
+
+/* LEGENDA (Lewy dolny róg) */
+.legend-panel {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.9);
+  padding: 15px;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  font-size: 1rem;
+  min-width: 200px;
+  color: black; /* NAPRAWA: Czarny tekst */
+}
+
+/* ZMIANA STYLU (Prawy dolny róg) */
+.style-panel {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.95);
+  padding: 15px;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  width: 250px;
+  color: black; /* NAPRAWA: Czarny tekst */
+}
+
+.style-control {
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+}
+
+.loader-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white; /* Tu tekst ma być biały, bo tło jest ciemne */
+  font-size: 24px;
+  font-weight: bold;
+}

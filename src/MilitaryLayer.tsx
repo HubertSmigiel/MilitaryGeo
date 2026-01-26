@@ -4,183 +4,177 @@ import axios from "axios";
 import osmtogeojson from "osmtogeojson";
 import L from "leaflet";
 
-// Definicja typów obiektów wojskowych
-type MilitaryType =
-  | "barracks"
-  | "naval_base"
-  | "airfield"
-  | "training_area"
-  | "bunker"
-  | "range"
-  | "danger_area";
+// IMPORTY (Naprawione, żeby nie było błędów)
+import type { MilitaryType } from "./militaryUtils";
+import { MILITARY_TYPES, MILITARY_LABELS } from "./militaryUtils";
+import "./MilitaryLayer.css";
 
-// Typ danych GeoJSON
-type GeoJSONData = any; // Używamy any dla uproszczenia, lub GeoJSON.FeatureCollection
-
-// Lista dostępnych typów do przełączania
-const MILITARY_TYPES: MilitaryType[] = [
-  "barracks",
-  "naval_base",
-  "airfield",
-  "training_area",
-  "bunker",
-  "range",
-  "danger_area",
-];
-
-// Polskie etykiety dla przycisków
-const MILITARY_LABELS: Record<MilitaryType, string> = {
-  barracks: "Koszary",
-  naval_base: "Baza morska",
-  airfield: "Lotnisko",
-  training_area: "Poligon",
-  bunker: "Bunkier",
-  range: "Strzelnica",
-  danger_area: "Strefa niebezp.",
-};
+// Definicja typu rozszerzonego o "all"
+type ExtendedMilitaryType = MilitaryType | "all";
 
 export default function MilitaryOSMLayer() {
-  // Stan przechowujący wybrany typ (domyślnie: koszary)
-  const [militaryType, setMilitaryType] = useState<MilitaryType>("barracks");
-  // Stan przechowujący pobrane dane mapowe
-  const [data, setData] = useState<GeoJSONData | null>(null);
-  // Stan ładowania (czy kręciołek ma się pokazywać)
+  const [militaryType, setMilitaryType] = useState<ExtendedMilitaryType>("barracks");
+  const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(false);
-  
+
+  // Stan stylów warstwy (Panel prawy dolny)
+  const [layerStyle, setLayerStyle] = useState({
+    color: "#ff0000",
+    weight: 2,
+    opacity: 0.5
+  });
+
   const layerRef = useRef<L.GeoJSON | null>(null);
   const map = useMap();
 
-  // Funkcja pobierająca dane z Overpass API
-  const fetchData = async (type: MilitaryType) => {
+  const fetchData = async (type: ExtendedMilitaryType) => {
     setLoading(true);
     setData(null);
 
-    // Zapytanie w języku Overpass QL (szukamy w Polsce "PL")
-    const query = `
-      [out:json][timeout:60];
-      area["ISO3166-1"="PL"]->.a;
-      (
-        way["military"="${type}"](area.a);
-        relation["military"="${type}"](area.a);
-      );
-      out geom;
-    `;
+    let query = "";
+    if (type === "all") {
+      query = `
+        [out:json][timeout:60];
+        area["ISO3166-1"="PL"]->.a;
+        (
+          way["military"](area.a);
+          relation["military"](area.a);
+        );
+        out geom;
+      `;
+    } else {
+      query = `
+        [out:json][timeout:60];
+        area["ISO3166-1"="PL"]->.a;
+        (
+          way["military"="${type}"](area.a);
+          relation["military"="${type}"](area.a);
+        );
+        out geom;
+      `;
+    }
 
     const requestUrl = "https://overpass-api.de/api/interpreter?data=" + encodeURIComponent(query);
 
     try {
-      // Wykonanie zapytania
       const res = await axios.get(requestUrl);
-      // Konwersja surowych danych OSM na GeoJSON
       const geojson = osmtogeojson(res.data);
       setData(geojson);
     } catch (e) {
       console.error("Błąd Overpass:", e);
-      alert("Nie udało się pobrać danych. Spróbuj ponownie później.");
+      // alert("Błąd pobierania danych..."); // WYŁĄCZONE, ŻEBY NIE MĘCZYŁO
     } finally {
       setLoading(false);
     }
   };
 
-  // Uruchom pobieranie gdy zmieni się typ wojska
   useEffect(() => {
     fetchData(militaryType);
   }, [militaryType]);
 
-  // Dopasuj widok mapy do pobranych danych
   useEffect(() => {
     if (!data || !layerRef.current) return;
-    // Czekamy chwilę, aż warstwa się zrenderuje
     setTimeout(() => {
         try {
             const bounds = layerRef.current?.getBounds();
-            if (bounds && bounds.isValid()) {
-                map.fitBounds(bounds, { animate: true });
-            }
-        } catch (err) {
-            console.log("Błąd dopasowania widoku", err);
-        }
+            if (bounds && bounds.isValid()) map.fitBounds(bounds, { animate: true });
+        } catch(e) {}
     }, 100);
   }, [data, map]);
 
+  // TUTAJ JEST WYGLĄD (HTML) - SPRAWDŹ CZY MASZ TĘ CZĘŚĆ
   return (
     <>
-      {/* LOADER - Ekran ładowania */}
+      {/* LOADER */}
       {loading && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            width: "100vw",
-            height: "100vh",
-            background: "rgba(0,0,0,0.5)",
-            zIndex: 99999,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            color: "white",
-            fontSize: "24px",
-            fontWeight: "bold",
-          }}
-        >
-          Ładowanie: {MILITARY_LABELS[militaryType]}...
+        <div className="loader-overlay">
+          Ładowanie: {militaryType === "all" ? "Wszystkie warstwy" : MILITARY_LABELS[militaryType as MilitaryType]}...
         </div>
       )}
 
-      {/* PANEL PRZYCISKÓW */}
-      <div
-        style={{
-          position: "absolute",
-          top: "20px",
-          right: "20px", // Przeniosłem na prawą stronę, żeby nie zasłaniało zoomu
-          zIndex: 1000, // Zwiększony z-index, żeby przyciski działały
-          background: "rgba(255,255,255,0.9)",
-          padding: "10px",
-          borderRadius: "8px",
-          boxShadow: "0 2px 6px rgba(0,0,0,0.25)",
-          maxWidth: "300px",
-          maxHeight: "80vh",
-          overflowY: "auto"
-        }}
-      >
-        <div style={{ fontWeight: "bold", marginBottom: "6px" }}>
-          Typ obiektu wojskowego:
-        </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "5px" }}>
-            {MILITARY_TYPES.map((type) => (
+      {/* GÓRNY PANEL: PRZYCISKI */}
+      <div className="top-panel">
+        <div className="panel-title">Wybierz typ obiektu:</div>
+        <div className="buttons-grid">
+          {MILITARY_TYPES.map((type) => (
             <button
-                key={type}
-                onClick={() => setMilitaryType(type)}
-                title={`Pokaż ${MILITARY_LABELS[type]}`}
-                style={{
-                padding: "6px 10px",
-                borderRadius: "6px",
-                border: "1px solid #555",
+              key={type}
+              onClick={() => setMilitaryType(type)}
+              className={`military-btn ${type === militaryType ? "active" : ""}`}
+              style={{
                 background: type === militaryType ? "#c62828" : "#eee",
-                color: type === militaryType ? "#fff" : "#000",
-                cursor: "pointer",
-                flex: "1 0 40%"
-                }}
+                color: type === militaryType ? "#fff" : "#000"
+              }}
             >
-                {MILITARY_LABELS[type] || type}
+              {MILITARY_LABELS[type]}
             </button>
-            ))}
+          ))}
+          <button
+            onClick={() => setMilitaryType("all")}
+            className="military-btn"
+            style={{ 
+                background: militaryType === "all" ? "#000" : "#eee",
+                color: militaryType === "all" ? "#fff" : "#000",
+                fontWeight: "bold"
+            }}
+          >
+            Pokaż wszystkie
+          </button>
         </div>
       </div>
 
-      {/* WARSTWA GEOJSON NA MAPIE */}
+      {/* LEGENDA (LEWY DOLNY RÓG) */}
+      <div className="legend-panel">
+        <div className="panel-title">Legenda</div>
+        <div>
+            <strong>Typ:</strong> {militaryType === "all" ? "Wszystkie obiekty" : MILITARY_LABELS[militaryType as MilitaryType]}
+        </div>
+        <div style={{ marginTop: "5px" }}>
+            <strong>Liczba obiektów:</strong> {data ? data.features.length : 0}
+        </div>
+      </div>
+
+      {/* PANEL STYLÓW (PRAWY DOLNY RÓG) */}
+      <div className="style-panel">
+        <div className="panel-title">Ustawienia stylu</div>
+        <div className="style-control">
+            <label>Kolor:</label>
+            <input 
+                type="color" 
+                value={layerStyle.color}
+                onChange={(e) => setLayerStyle({...layerStyle, color: e.target.value})}
+            />
+        </div>
+        <div className="style-control">
+            <label>Grubość: {layerStyle.weight}px</label>
+            <input 
+                type="range" min="1" max="10" step="1"
+                value={layerStyle.weight}
+                onChange={(e) => setLayerStyle({...layerStyle, weight: Number(e.target.value)})}
+            />
+        </div>
+        <div className="style-control">
+            <label>Przezroczystość: {Math.round(layerStyle.opacity * 100)}%</label>
+            <input 
+                type="range" min="0" max="1" step="0.1"
+                value={layerStyle.opacity}
+                onChange={(e) => setLayerStyle({...layerStyle, opacity: Number(e.target.value)})}
+            />
+        </div>
+      </div>
+
+      {/* WARSTWA GEOJSON */}
       {data && (
         <GeoJSON
-          key={militaryType} // Klucz wymusza przerysowanie warstwy przy zmianie typu
+          key={militaryType}
           data={data}
           ref={layerRef}
           style={() => ({
-            color: "#ff0000",
-            weight: 2,
+            color: layerStyle.color,
+            weight: layerStyle.weight,
             opacity: 1,
-            fillColor: "#ff0000",
-            fillOpacity: 0.45,
+            fillColor: layerStyle.color,
+            fillOpacity: layerStyle.opacity,
           })}
         />
       )}
